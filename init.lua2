@@ -1,0 +1,179 @@
+-- ========================================================================== --
+-- ==                           BASIC SETTINGS                             == --
+-- ========================================================================== --
+
+-- Set <space> as the leader key (must happen before plugins are loaded)
+vim.g.mapleader = ' '
+vim.g.maplocalleader = ' '
+
+-- Essential options
+vim.opt.number = true             -- Show line numbers
+vim.opt.relativenumber = true     -- Show relative line numbers for easy jumping
+vim.opt.mouse = 'a'               -- Enable mouse mode
+vim.opt.ignorecase = true         -- Ignore case in search patterns
+vim.opt.smartcase = true          -- Override ignorecase if search contains capitals
+vim.opt.tabstop = 4               -- Number of spaces tabs count for
+vim.opt.shiftwidth = 4            -- Size of an indent
+vim.opt.expandtab = true          -- Use spaces instead of tabs
+vim.opt.termguicolors = true      -- True color support
+vim.opt.clipboard = 'unnamedplus' -- Sync with system clipboard
+
+-- ========================================================================== --
+-- ==                         PLUGIN MANAGER                               == --
+-- ========================================================================== --
+-- Bootstraps lazy.nvim (the package manager) if it's not already installed
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not vim.loop.fs_stat(lazypath) then
+  vim.fn.system({
+    "git",
+    "clone",
+    "--filter=blob:none",
+    "https://github.com/folke/lazy.nvim.git",
+    "--branch=stable",
+    lazypath,
+  })
+end
+vim.opt.rtp:prepend(lazypath)
+
+-- ========================================================================== --
+-- ==                        DIAGNOSTIC SHORTCUTS                          == --
+-- ========================================================================== --
+-- Show the error message in a floating window
+vim.keymap.set('n', '<leader>e', vim.diagnostic.open_float, { desc = 'Show error message' })
+
+-- Jump to the previous or next error
+vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, { desc = 'Go to previous error' })
+vim.keymap.set('n', ']d', vim.diagnostic.goto_next, { desc = 'Go to next error' })
+
+-- Put all errors in the current file into a list at the bottom
+vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open error list' })
+
+-- ========================================================================== --
+-- ==                        WINDOW NAVIGATION                             == --
+-- ========================================================================== --
+-- Use Ctrl + hjkl to move quickly between windows
+vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Move focus to the left window' })
+vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Move focus to the right window' })
+vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Move focus to the lower window' })
+vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Move focus to the upper window' })
+
+-- ========================================================================== --
+-- ==                               PLUGINS                                == --
+-- ========================================================================== --
+require("lazy").setup({
+  -- 1. Theme (Tokyonight)
+  {
+    "folke/tokyonight.nvim",
+    lazy = false, 
+    priority = 1000, 
+    config = function()
+      vim.cmd([[colorscheme tokyonight]])
+    end,
+  },
+
+  -- 2. Syntax Highlighting (Treesitter)
+  {
+    "nvim-treesitter/nvim-treesitter",
+    branch = "master",
+    build = ":TSUpdate",
+    config = function()
+      require("nvim-treesitter.configs").setup({
+        ensure_installed = { "c", "lua", "vim", "vimdoc", "query", "javascript", "html", "python" },
+        auto_install = true,
+        highlight = { enable = true },
+      })
+    end,
+  },
+
+  -- 3. Fuzzy Finder (Telescope)
+  {
+    'nvim-telescope/telescope.nvim',
+    dependencies = { 'nvim-lua/plenary.nvim' },
+    config = function()
+      local builtin = require('telescope.builtin')
+      vim.keymap.set('n', '<leader>ff', builtin.find_files, { desc = 'Find Files' })
+      vim.keymap.set('n', '<leader>fg', builtin.live_grep, { desc = 'Live Grep' })
+      vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = 'Find Buffers' })
+    end,
+  },
+
+  -- 4. LSP Config & Mason (For autocompletion and IDE features)
+  {
+    "williamboman/mason.nvim",
+    config = function()
+      require("mason").setup()
+    end,
+  },
+  {
+    "williamboman/mason-lspconfig.nvim",
+    config = function()
+      require("mason-lspconfig").setup({
+        -- Add the language servers you want installed automatically here
+        ensure_installed = { "lua_ls" } 
+      })
+    end,
+  },
+  {
+    "neovim/nvim-lspconfig",
+    config = function()
+      -- Setup the Lua language server using the modern Neovim 0.11+ API
+      vim.lsp.config('lua_ls', {})
+      vim.lsp.enable('lua_ls')
+
+      vim.lsp.config('clangd', {})
+      vim.lsp.enable('clangd')
+      
+      -- Global keybindings for LSP features
+      vim.keymap.set('n', 'K', vim.lsp.buf.hover, { desc = 'Hover Documentation' })
+      vim.keymap.set('n', 'gd', vim.lsp.buf.definition, { desc = 'Go to Definition' })
+      vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, { desc = 'Rename Symbol' })
+      vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, { desc = 'Code Action' })
+    end,
+    },
+
+    -- 5. Autocompletion
+  {
+    "hrsh7th/nvim-cmp",
+    dependencies = {
+      "hrsh7th/cmp-nvim-lsp", -- Connects the completion menu to your LSP servers
+    },
+    config = function()
+      local cmp = require("cmp")
+      
+      cmp.setup({
+        mapping = cmp.mapping.preset.insert({
+          ['<C-Space>'] = cmp.mapping.complete(), -- Manually trigger completion
+          ['<CR>'] = cmp.mapping.confirm({ select = true }), -- Press Enter to confirm selection
+          ['<Tab>'] = cmp.mapping.select_next_item(), -- Tab to go down
+          ['<S-Tab>'] = cmp.mapping.select_prev_item(), -- Shift+Tab to go up
+        }),
+        sources = cmp.config.sources({
+          { name = "nvim_lsp" }, -- Get suggestions from clangd, lua_ls, etc.
+        })
+      })
+    end,
+      },
+  -- 6. File Explorer Tree
+  {
+    "nvim-tree/nvim-tree.lua",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    config = function()
+      -- Disable the built-in netrw to avoid conflicts with nvim-tree
+      vim.g.loaded_netrw = 1
+      vim.g.loaded_netrwPlugin = 1
+
+      require("nvim-tree").setup()
+      
+      -- We already used <leader>e for errors, so let's use <leader>b for Browser
+      vim.keymap.set('n', '<leader>b', ':NvimTreeToggle<CR>', { desc = 'Toggle File Explorer' })
+    end,
+  },
+  -- Distant (Remote Development)
+  {
+    'chipsenkbeil/distant.nvim',
+    branch = 'v0.3',
+    config = function()
+      require('distant'):setup()
+    end
+  },
+  })
